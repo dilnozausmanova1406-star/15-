@@ -1,0 +1,126 @@
+mport tkinter as tk
+from tkinter import messagebox
+import requests
+
+
+class WeatherApp:
+    def __init__(self, root):
+        self.root = root
+        # ВАЖНО: Замените на ваш API ключ от openweathermap.org
+        self.api_key = 'YOUR_API_KEY_HERE'
+
+        # Настройка главного окна
+        self.root['bg'] = '#fafafa'
+        self.root.title('Погодное приложение')
+        self.root.geometry('350x300')
+        self.root.resizable(width=False, height=False)
+
+        # Создание верхнего фрейма
+        self.frame_top = tk.Frame(self.root, bg='#ffb700', bd=5)
+        self.frame_top.place(relx=0.1, rely=0.1, relwidth=0.8, relheight=0.3)
+
+        # Создание нижнего фрейма
+        self.frame_bottom = tk.Frame(self.root, bg='#ffb700', bd=5)
+        self.frame_bottom.place(relx=0.1, rely=0.5, relwidth=0.8, relheight=0.35)
+
+        # Поле для ввода города
+        self.city_field = tk.Entry(self.frame_top, bg='white', font=('Arial', 14))
+        self.city_field.pack(pady=10, padx=10, fill=tk.X)
+        self.city_field.insert(0, 'Введите город')
+
+        # Очистка поля при клике
+        self.city_field.bind('<FocusIn>', self.on_entry_click)
+        self.city_field.bind('<FocusOut>', self.on_entry_leave)
+
+        # Кнопка
+        self.btn = tk.Button(
+            self.frame_top,
+            text='Посмотреть погоду',
+            bg='#4CAF50',
+            fg='white',
+            font=('Arial', 12),
+            command=self.get_weather
+        )
+        self.btn.pack(pady=5, padx=10, fill=tk.X)
+
+        # Клавиша Enter
+        self.root.bind('<Return>', lambda event: self.get_weather())
+
+        # Метка для вывода информации
+        self.info = tk.Label(
+            self.frame_bottom,
+            text='Введите город и нажмите кнопку',
+            bg='#ffb700',
+            font=('Arial', 12),
+            wraplength=250,
+            justify='center'
+        )
+        self.info.pack(expand=True, fill=tk.BOTH, padx=10, pady=10)
+
+    def on_entry_click(self, event):
+        if self.city_field.get() == 'Введите город':
+            self.city_field.delete(0, tk.END)
+            self.city_field.config(fg='black')
+
+    def on_entry_leave(self, event):
+        if self.city_field.get() == '':
+            self.city_field.insert(0, 'Введите город')
+            self.city_field.config(fg='grey')
+
+    def get_weather(self):
+        city = self.city_field.get().strip()
+
+        if not city or city == 'Введите город':
+            messagebox.showwarning('Предупреждение', 'Пожалуйста, введите название города')
+            return
+
+        try:
+            url = 'http://api.openweathermap.org/data/2.5/weather'
+            params = {
+                'APPID': self.api_key,
+                'q': city,
+                'units': 'metric',
+                'lang': 'ru'
+            }
+
+            result = requests.get(url, params=params)
+
+            if result.status_code == 200:
+                weather = result.json()
+                city_name = weather.get('name', 'Неизвестный город')
+                temp = weather['main'].get('temp', 'Нет данных')
+                feels_like = weather['main'].get('feels_like', 'Нет данных')
+                humidity = weather['main'].get('humidity', 'Нет данных')
+                description = weather['weather'][0].get('description', 'Нет описания')
+
+                weather_info = (
+                    f'📍 {city_name}\n'
+                    f'🌡 {temp}°C (ощущается как {feels_like}°C)\n'
+                    f'💧 Влажность: {humidity}%\n'
+                    f'☁️ {description.capitalize()}'
+                )
+                self.info.config(text=weather_info, fg='black')
+
+            elif result.status_code == 404:
+                messagebox.showerror('Ошибка', f'Город "{city}" не найден. Проверьте название.')
+                self.info.config(text='Введите корректный город')
+            else:
+                messagebox.showerror('Ошибка', f'Ошибка при запросе: {result.status_code}')
+                self.info.config(text='Ошибка сервера')
+
+        except requests.exceptions.ConnectionError:
+            messagebox.showerror('Ошибка сети', 'Нет подключения к интернету')
+            self.info.config(text='Нет подключения к интернету')
+        except Exception as e:
+            messagebox.showerror('Ошибка', f'Произошла ошибка: {str(e)}')
+            self.info.config(text='Ошибка при получении данных')
+
+
+def main():
+    root = tk.Tk()
+    app = WeatherApp(root)
+    root.mainloop()
+
+
+if __name__ == '__main__':
+    main()
